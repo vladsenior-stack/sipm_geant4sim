@@ -1,93 +1,151 @@
-# KRANOS_GEANT4_SIM
+# KRANOS_SIMULATION
 
+See [RESTORE.md](RESTORE.md) for the restored build, Compton runs, and analysis commands.
 
-
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.desy.de/kranos/kranos_geant4_sim.git
-git branch -M main
-git push -uf origin main
-```
-
-## Integrate with your tools
-
-* [Set up project integrations](https://gitlab.desy.de/kranos/kranos_geant4_sim/-/settings/integrations)
-
-## Collaborate with your team
-
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
-
-## Test and Deploy
-
-Use the built-in continuous integration in GitLab.
-
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
-
-***
-
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
 
 ## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+This repository contains a GEANT4 simulation.  The files are sorted into the following folder structure:
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+- /analysis. contains all the python/ C++ scripts for data analysis and plotting
+- /build. needs to be manually created and is the path from which the project is built and compiled
+- /include. contains the header files
+- /macros. contains the GEANT4 run and visualization macros
+- /root_macros. contains the root macros for visualization and mainupalation of GEANT4 output
+- /src. contains the source files
+
+## ActionInitialization
+This class inherit the GEANT4 class G4VUserActionInitialization. It is used to to intialize all the actions at the different GEANT4 levels in the package. The following actions are currently defined in the package: PrimaryGenerator, RunAction, EventAction, SteppingAction, TrackingAction. All initializations are done at the thread level, except for the run action which is additionally defined at the master thread level.
+
+## DetectorConstruction
+This class inherits the GEANT4 class G4VUserDetectorConstruction. It is used to define the solid, logic and physical volumes associated to the elements of the simulation. The aim of this class is to create an accurate simulation of the real MALTA2 sensor and fixtures but at the same time keep the geometry of the active detector simple enough in order to keep the computation times low.
+
+### World Volume
+The world volume is simmulated as vacuum, defined with the help of the pre-defined nist G4_Galactic. This is in order to limit the particle interactions outside of the sensitive volume and further optimize the computation time. The world volume is designed as a G4Box of size 1 *m x 1 *m x 1 *m, centered at the origin. Any further geometry implementation needs to respect the following X, Y, Z boundaries: [-50 *cm, 50 *cm]. 
+
+### Sensor Volume
+
+
+## EventAction
+This class inherits the GEANT4 class G4UserEventAction and provides the control over GEANT4 processes at the event level. Currently, the implementation allows for handling actions at the beggining and end of an event via 2 methods: PhMattEventAction::BeginOfEventAction(const G4Event* event), PhMattEventAction::EndOfEventAction(const G4Event* event)
+
+### EndofEvent Action
+Progress bar is implemented in order to output the expected total simulation time and elapsed time. The elapsed time is updated in a pre-defined step size, relative to the total number of events: totalEvents / 100. The progress bar print out is performed in a thread-safe manner with the help of the G4AutoLock lock(&g4CounterMutex) object. 
+
+## PhysicsList
+This class inherits the GEANT4 class G4VModularPhysicsList and defines the physics to be considered in the simulation. Two physics cases are envisioned for the simulation package:
+
+1. The energy deposition of hadrons in thin Silicon layers is accuratley simmulated by G4EmStandardPhysics(). 
+2. The hadron interaction in several planes of a telescope require further considerations for other effects, such as hadronic interactions. Preliminary physics list for hadron interactions: G4DecayPhysics; G4HadronElasticPhysics; G4HadronPhysicsFTFP_BERT; G4StoppingPhysics; G4IonPhysics. 
+
+Currently physics lists are switched by commenting/ uncommenting. TODO: implement smart flag for switching between EM to hadronic interactions
+
+The SetCuts() method is implemented to modify the production cuts of e-, e+ and gammas to 1 micron currently. TODO: Characterize the impact of the production cut value on computation time and perform a study on the centroid of the secondaries path length in silicon for various particle energies.
+
+
+## PrimaryGenerator
+This class inherits the GEANT4 class G4VUserPrimaryGeneratorAction and defines the particle generator. 
+## RunAction
+This class inherits the GEANT4 class G4UserRunAction and gives access to run level GEANT4 actions.
+
+In the class constructuor the following Ntuples are defined:
+
+1. "EnDeposited" Ntuple ID 0 is populated in SensitiveDetector::ProcessHits. It has the following columns:
+    - "iEvent" stores the EventID
+    - "fX" stores the X coordinate of a GEANT4 event: preStepPoint->GetPosition()[0]
+    - "fY" stores the Y coordinate of a GEANT4 event: preStepPoint->GetPosition()[1]
+    - "fZ" stores the Z coordinate of a GEANT4 event: preStepPoint->GetPosition()[2]
+    - "fGlobalTime" stores the time stamp of a GEANT4 event: preStepPoint->GetGlobalTime();
+    - "Energy" stores the energy of a GEANT4 event: aStep->GetTotalEnergyDeposit();
+
+    Ntuple used for the energy deposited in the sensitive volume, currently defined as the silicon detector volume.
+
+
+2. "ScatAngle" Ntuple ID 1 is populated in SteppingAction::UserSteppingAction. It has the following columns:
+    - "iEvent" stores the EventID
+    - "fX" stores the X coordinate of a GEANT4 event: preStepPoint->GetPosition()[0]
+    - "fY" stores the Y coordinate of a GEANT4 event: preStepPoint->GetPosition()[1]
+    - "fZ" stores the Z coordinate of a GEANT4 event: preStepPoint->GetPosition()[2]
+    - "ScateringAngle" stores the angle between the G4ThreeVector momenta predefined as entering/ exiting hardcoded volumes. Needs to be generalized for more functionality. Value converted to angle from radian
+    - "MomentumVal" stores the magnitude of the G4ThreeVector momentum emerging from the defined volume.
+    Ntuple used for the scattering angle and the emerging momemntum for particles traveling through a predefined volume/ several volumes. It is used for measuring the expected beam deflection by different materials.
+
+3. "DebuggingInfo" Ntuple ID 2 is populated in SensitiveDetector::ProcessHits. It has the following columns:
+    - "iEvent" stores the EventID
+    - "TravelLength" stores the step length of an interaction for secondaries in microns.
+    Ntuple used currently only for secondary particles. Can raise errors in further extension of the package. 
+
+4. "ScatteringAngle" H1 ID 0 is populated in SteppingAction::UserSteppingAction. Contains the same information as the "ScatAngle" Ntuple. TODO: probably remove implementation.
+
+5. "MomentumDistribution" H1 ID 0 is populated in SteppingAction::UserSteppingAction. Contains the same information as the "ScatAngle" Ntuple. TODO: probably remove implementation.
+
+Additionally, it opens and closes the output files in the BeginofAction() and EndofAction() methods respectively.
+## SensitiveDetector
+This class inherits the GEANT4 G4VSensitiveDetector class and allows GEANT4 actions limited to volumes defined as sensitive in DetectorConstruction::ConstructSDandField().
+
+The SensitiveDetector::ProcessHits() method populates the "EnDeposited" and "DebuggingInfo" ntuples.
+
+## SteppingAction
+This class inherits the GEANT4 G4UserSteppingAction class and implements GEANT4 actions at the step level. It populates the "ScatAngle" Ntuple and "ScatteringAngle" and "MomentumDistribution" histograms.
+
+## TrackingAction
+This class inherits the GEANT4 G4UserTrackingAction class and implements GEANT4 actions at the track level. Currently has no implementation. Can be used in the future to kill early unwanted tracks for increasing computation efficiency.
+
+## In_pixel_plots
+Root macro that takes as input the thread-wise root output files. (TODO: Currently the path is hardcoded. Find smarter way of passing the path)
+
+## visualize_TCT_data
+TODO
+
+## run macro
+TODO
 
 ## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+TODO
 
 ## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+
+```bash
+# Create a working directory
+mkdir directory_name
+cd directory_name
+
+# Initialize Git repository
+git init
+git remote set-url origin git@gitlab.desy.de:kranos/kranos_sw.git
+git pull origin master
+
+# Create build and results directories
+mkdir build Results
+
+# Review and edit configuration
+cat config.sh
+# Edit config.sh with the correct paths
+
+# Build the project
+cd build
+cmake ..
+make
+
+# Log in to NAF
+ssh username@naf-atlas.desy.de
+
+# Create a working directory in your private area
+mkdir -p private/directory_name
+cd private/directory_name
+
+# Initialize Git repository
+git init
+git remote set-url origin git@gitlab.desy.de:kranos/kranos_sw.git
+git pull origin master
+
+# Create build and results directories
+mkdir build Results condor_log
+```
+
+
 
 ## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+```bash
+cd /build
+source ../run_sim.sh local/naf flag_name.cfg
+```

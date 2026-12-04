@@ -1,0 +1,3 @@
+rm output*
+rm Run*
+
